@@ -29,43 +29,36 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Accept Android SDK licenses and install tools
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "build-tools;35.0.0" \
-            "platforms;android-36" \
-            "ndk;28.2.13676358"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Rust and Android target
+      - name: Install Android SDK components
         run: |
-          bash tools/ci/rustup_install.sh \
-            --profile minimal \
-            --component rust-src \
-            --target aarch64-linux-android
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+          components: rust-src
 
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --version 3.5.4 --locked
-
-      - name: Prepare Android native SDK
-        run: python3 tools/android_native_sdk.py prepare
+        run: cargo install cargo-ndk --locked
 
       - name: Build Starling X APK
-        env:
-          ABI: arm64-v8a
-          PROFILE: quick
-          VARIANT: --preview
-        run: |
-          python3 packaging/android/build_apk.py \
-            --abi "$ABI" \
-            --profile "$PROFILE" \
-            $VARIANT
+        run: python3 packaging/android/build_apk.py
 
       - name: Upload Starling X APK
         uses: actions/upload-artifact@v4
         with:
           name: Starling-X-APK-arm64
-          path: target/android/starling-*.apk
+          path: target/android/*.apk
           if-no-files-found: error
           retention-days: 14
           
